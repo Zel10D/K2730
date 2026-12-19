@@ -6,7 +6,7 @@
 window.K2730_CONFIG = {
   firebase: {
     apiKey: "AIzaSyC29BpbDwWp2MrJREE6ZQcQ0gkZEA4L1Ck",
-    authDomain: "http://k2730-tracker.firebaseapp.com",
+    authDomain: "k2730-tracker.firebaseapp.com",
     projectId: "k2730-tracker",
     storageBucket: "k2730-tracker.firebasestorage.app",
     messagingSenderId: "606262808950",
