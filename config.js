@@ -5,12 +5,12 @@
 //    Les mêmes adresses doivent être dans les règles Firestore (fichier firestore.rules).
 window.K2730_CONFIG = {
   firebase: {
-    apiKey: "COLLE_ICI",
-    authDomain: "COLLE_ICI",
-    projectId: "COLLE_ICI",
-    storageBucket: "COLLE_ICI",
-    messagingSenderId: "COLLE_ICI",
-    appId: "COLLE_ICI"
+    apiKey: "AIzaSyC29BpbDwWp2MrJREE6ZQcQ0gkZEA4L1Ck",
+    authDomain: "http://k2730-tracker.firebaseapp.com",
+    projectId: "k2730-tracker",
+    storageBucket: "k2730-tracker.firebasestorage.app",
+    messagingSenderId: "606262808950",
+    appId: "1:606262808950:web:9f5e5ca9b4762ec253ea57"
   },
   admins: [
     "charlesfortier19@gmail.com"
