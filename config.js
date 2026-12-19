@@ -13,6 +13,6 @@ window.K2730_CONFIG = {
     appId: "1:606262808950:web:9f5e5ca9b4762ec253ea57"
   },
   admins: [
-    "charlesfortier19@gmail.com"
+    "charlesfortier19@gmail.com","30direwolves@gmail.com"
   ]
 };
