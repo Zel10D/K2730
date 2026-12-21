@@ -93,6 +93,8 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 #msg{margin-top:12px;font-size:14px;font-weight:600}
 #msg.err{color:var(--red)}
 .mine{display:grid;gap:8px;margin-top:14px}
+.fbtn.on{background:rgba(167,139,250,.22);color:#ddd6fe;border-color:rgba(167,139,250,.6)}
+.ftag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:rgba(167,139,250,.18);color:#c4b5fd;border:1px solid rgba(167,139,250,.45);vertical-align:middle}
 .mine div{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);border-radius:10px;padding:8px 12px}
 .mine span{flex:1 1 180px}
 </style>
@@ -274,6 +276,7 @@ footer{padding:30px 0 40px;color:var(--mute);font-size:14px}
 <label for="fName" id="fNameL">Nom de la nouvelle saison<input id="fName" placeholder="ex. Off season KvK 17"></label>
 <label for="fReq">Objectif par semaine (forts)<input id="fReq" type="number" min="0" step="1" value="70"></label>
 <label for="fClose">« Proche » à partir de (forts)<input id="fClose" type="number" min="0" step="1" value="50"></label>
+<label for="fFReq">Objectif des fillers (forts)<input id="fFReq" type="number" min="0" step="1" value="50"></label>
 </div>
 <label class="drop" id="fDrop" style="margin-top:14px"><input type="file" id="fFile" accept=".xlsx,.xls,.csv"><b>Importer le classeur des forts</b><span class="st0 muted" id="fSt">Un onglet par semaine : ID, Governor name, total forts, forts launched, forts joined</span></label>
 <div class="ftabs" id="fTabs"></div>
@@ -293,7 +296,7 @@ footer{padding:30px 0 40px;color:var(--mute);font-size:14px}
 <div class="legend" id="fLeg"></div>
 <div class="tools">
 <input id="fQ" type="search" placeholder="Chercher un nom ou un ID" aria-label="Recherche">
-<select id="fFilt" aria-label="Filtre"><option value="">Tout le monde</option><option value="ok">Objectif atteint</option><option value="C">Proche de l'objectif</option><option value="N">Objectif pas fait</option></select>
+<select id="fFilt" aria-label="Filtre"><option value="">Tout le monde</option><option value="ok">Objectif atteint</option><option value="C">Proche de l'objectif</option><option value="N">Objectif pas fait</option><option value="fill">Fillers</option></select>
 <button id="fCopy">Copier en CSV</button>
 </div>
 <div id="fTbl"></div>
@@ -417,7 +420,7 @@ footer{border-top:1px solid var(--line2)}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // ===== FR / EN =====
-const D={'Renommer':'Rename','Nouveau nom du KvK':'New KvK name','Nouveau nom du scan':'New scan name','Nouveau nom de la saison':'New season name','Nouveau nom de la semaine':'New week name','Modification refusée.':'Change refused.','Premier lancement':'First launch','Le site est vide. Importe les données de l\'ancien site (KvK, sauvegardes, saisons de forts).':'The site is empty. Import the data from the old site (KvKs, saves, fort seasons).','Importer les anciennes données':'Import old data','Import des anciennes données…':'Importing old data…','Fichier migration.json introuvable sur le site.':'File migration.json not found on the site.','Import refusé. Vérifie que ton compte est bien dans la liste des admins (config.js et règles Firestore).':'Import refused. Check that your account is in the admin list (config.js and Firestore rules).','Connexion impossible. Réessaie.':'Login failed. Try again.','Connexion indisponible : la configuration Firebase est manquante.':'Login unavailable: Firebase configuration is missing.','Configuration Firebase manquante : remplis le fichier config.js.':'Firebase configuration missing: fill in config.js.',
+const D={'Filler':'Filler','Fillers':'Fillers','Objectif des fillers (forts)':'Filler target (forts)','Renommer':'Rename','Nouveau nom du KvK':'New KvK name','Nouveau nom du scan':'New scan name','Nouveau nom de la saison':'New season name','Nouveau nom de la semaine':'New week name','Modification refusée.':'Change refused.','Premier lancement':'First launch','Le site est vide. Importe les données de l\'ancien site (KvK, sauvegardes, saisons de forts).':'The site is empty. Import the data from the old site (KvKs, saves, fort seasons).','Importer les anciennes données':'Import old data','Import des anciennes données…':'Importing old data…','Fichier migration.json introuvable sur le site.':'File migration.json not found on the site.','Import refusé. Vérifie que ton compte est bien dans la liste des admins (config.js et règles Firestore).':'Import refused. Check that your account is in the admin list (config.js and Firestore rules).','Connexion impossible. Réessaie.':'Login failed. Try again.','Connexion indisponible : la configuration Firebase est manquante.':'Login unavailable: Firebase configuration is missing.','Configuration Firebase manquante : remplis le fichier config.js.':'Firebase configuration missing: fill in config.js.',
 'Suivi KvK':'KvK Tracker','Off season · Forts':'Off season · Forts','Royaume K2730':'Kingdom K2730','KvK':'KvK','Pages du site':'Site pages',
 'Chargement…':'Loading…','Aucun KvK publié':'No KvK published','Aucun KvK publié pour l\'instant':'No KvK published yet','Les résultats apparaîtront ici dès que l\'admin aura publié un KvK.':'Results will appear here as soon as the admin publishes a KvK.',
 'Tout le KvK':'Whole KvK','Seulement les combats':'Fights only','Dernier scan':'Last scan','De':'From','à':'to',
@@ -469,6 +472,7 @@ const D={'Renommer':'Rename','Nouveau nom du KvK':'New KvK name','Nouveau nom du
 'KvK starting point':'KvK starting point','Début du KvK':'KvK start'
 };
 const RX=[
+[/^Fillers : (\d+) forts$/,'Fillers: $1 forts'],[/^Objectif filler : (\d+) forts par semaine$/,'Filler target: $1 forts per week'],[/^Objectif des fillers enregistré : (\d+) forts\.$/,'Filler target saved: $1 forts.'],
 [/^Anciennes données importées \((\d+) documents\)\.$/,'Old data imported ($1 documents).'],[/^Import… (\d+) \/ (\d+)$/,'Importing… $1 / $2'],[/^Ce compte Google \((.+)\) n'est pas admin du site\.$/,'This Google account ($1) is not a site admin.'],
 [/^Semaine (\d+)$/,'Week $1'],
 [/^([+−±]?\S+(?: [kMB])?) depuis le dernier scan$/,'$1 since last scan'],
@@ -1008,7 +1012,7 @@ function connect(){
     FBA.onAuthStateChanged(u=>{acctMail=u?.email?.toLowerCase()||null;canAdmin=!!(u&&acctMail&&AD.includes(acctMail));logged=canAdmin;
       if(u&&!canAdmin){$('loginMsg').textContent='Ce compte Google ('+acctMail+') n\'est pas admin du site.';FBA.signOut()}else if(u)$('loginMsg').textContent='';adminUI()});
     db.collection('kvk').onSnapshot(snap=>{const all=snap.docs.map(x=>({id:x.id,...x.data()}));const st=all.find(x=>x.id==='settings');if(st?.dkp){SDKP=st.dkp;if(!tierFor){S.dkp={...DEFD,...st.dkp};dkpUI()}}if(!tiersLoaded&&st?.tiers?.length&&!tierFor){S.req.tiers=cp(st.tiers);tiersUI()}tiersLoaded=true;pubs=all.filter(p=>Array.isArray(p.cur)||Array.isArray(p.rows)).sort((a,b)=>b.created-a.created);adminUI()},()=>{});
-    db.collection('forts').onSnapshot(snap=>{FS.seasons=snap.docs.map(x=>({id:x.id,...x.data()})).filter(x=>Array.isArray(x.weeks)).sort((a,b)=>b.created-a.created);adminUI()},()=>{});
+    db.collection('forts').onSnapshot(snap=>{const all=snap.docs.map(x=>({id:x.id,...x.data()})),st=all.find(x=>x.id==='settings');FS.fillers=new Set((st?.fillers||[]).map(String));FS.fReq=st?.fillerReq??50;FS.seasons=all.filter(x=>Array.isArray(x.weeks)).sort((a,b)=>b.created-a.created);adminUI()},()=>{});
     render();
   }catch(e){goLocal()}
 }
@@ -1019,7 +1023,7 @@ async function migrate(){const b=$('migBtn'),m=$('migMsg');b.disabled=true;m.tex
   catch(e){m.textContent=e.message==='file'?'Fichier migration.json introuvable sur le site.':'Import refusé. Vérifie que ton compte est bien dans la liste des admins (config.js et règles Firestore).';b.disabled=false}}
 
 // ===== Off season · Forts =====
-const FS={seasons:[],view:null,week:'all',q:'',f:'',sort:{k:'total',d:-1},wb:null,wbName:'',tabs:[],sel:new Set(),target:'new',shown:60};
+const FS={seasons:[],view:null,week:'all',q:'',f:'',sort:{k:'total',d:-1},wb:null,wbName:'',tabs:[],sel:new Set(),target:'new',shown:60,fillers:new Set(),fReq:50};
 const fCache=new Map(),fLoading=new Set();
 const STL={L:'70+ lancés',D:'70+ faits',C:'Proche',N:'Pas fait'};
 const fKey=v=>String(v??'').trim().replace(/\s/g,'').replace(/[.,]0+$/,'');
@@ -1056,7 +1060,7 @@ function fAdminUI(){
   $('fTgt').innerHTML='<option value="new">Nouvelle saison</option>'+FS.seasons.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===FS.target?' selected':'')+'>'+esc(s.name)+'</option>').join('');
   $('fNameL').hidden=FS.target!=='new';
   const T=fTarget();if(T&&document.activeElement!==$('fReq')&&document.activeElement!==$('fClose')){$('fReq').value=T.req??70;$('fClose').value=T.close??50}
-  $('fSaveReq').hidden=!T;
+  $('fSaveReq').hidden=false;if(document.activeElement!==$('fFReq'))$('fFReq').value=FS.fReq;
   $('fDrop').classList.toggle('done',!!FS.wb);$('fSt').textContent=FS.wb?FS.wbName+' · '+FS.tabs.length+' onglet'+(FS.tabs.length>1?'s':'')+' de forts':'Un onglet par semaine : ID, Governor name, total forts, forts launched, forts joined';
   const have=new Set((T?.weeks||[]).map(w=>w.label));
   $('fTabs').innerHTML=FS.wb?FS.tabs.map((n,i)=>'<label><input type="checkbox" data-t="'+i+'"'+(FS.sel.has(n)?' checked':'')+'><span>'+esc(n)+(have.has(n)?' <small class="muted">(remplace la semaine existante)</small>':'')+'</span></label>').join(''):'';
@@ -1085,10 +1089,10 @@ async function fPublish(){
 function fBuild(s,wk=FS.week){
   const W=s.weeks||[],sel=wk==='all'?W:W.filter(w=>w.id===wk);if(!sel.length)return {P:[],sel};
   const R={};for(const w of sel){const r=fWeekRows(s,w.id);if(!r)return null;R[w.id]=r}
-  const req=s.req??70,close=s.close??50,M=new Map(),vac=new Set(s.vac||[]);
-  W.filter(w=>R[w.id]).forEach(w=>R[w.id].forEach(c=>{const k=c[0]||String(c[1]).toLowerCase();let p=M.get(k);if(!p){p={key:k,id:c[0],name:c[1],total:0,launched:0,joined:0,wk:{}};M.set(k,p)}
-    if(c[1])p.name=c[1];p.total+=c[2];p.launched+=c[3];p.joined+=c[4];p.wk[w.id]={t:c[2],l:c[3],j:c[4],s:fStatus(c[2],c[3],req,close)}}));
-  const P=[...M.values()];P.forEach(p=>{p.vac=vac.has(p.key);p.met=sel.filter(w=>(p.wk[w.id]?.t||0)>=req).length;p.ok=p.met===sel.length;
+  const req=s.req??70,close=s.close??50,M=new Map(),vac=new Set(s.vac||[]),fq=FS.fReq,fc=Math.min(close,Math.round(close*fq/Math.max(1,req)));
+  W.filter(w=>R[w.id]).forEach(w=>R[w.id].forEach(c=>{const k=c[0]||String(c[1]).toLowerCase();let p=M.get(k);if(!p){const fl=FS.fillers.has(String(k));p={key:k,id:c[0],name:c[1],total:0,launched:0,joined:0,wk:{},fill:fl,req:fl?fq:req,close:fl?fc:close};M.set(k,p)}
+    if(c[1])p.name=c[1];p.total+=c[2];p.launched+=c[3];p.joined+=c[4];p.wk[w.id]={t:c[2],l:c[3],j:c[4],s:fStatus(c[2],c[3],p.req,p.close)}}));
+  const P=[...M.values()];P.forEach(p=>{p.vac=vac.has(p.key);p.met=sel.filter(w=>(p.wk[w.id]?.t||0)>=p.req).length;p.ok=p.met===sel.length;
     p.s=sel.length===1?(p.wk[sel[0].id]?.s||'N'):p.ok?'D':p.met>0?'C':'N';if(sel.length===1&&p.s==='L')p.ok=true});
   [...P].filter(p=>!p.vac).sort((a,b)=>b.total-a.total).forEach((p,i)=>p.rank=i+1);
   return {P,sel,req,close};
@@ -1109,7 +1113,7 @@ function fRender(){
   if(!fCur||!fCur.sel.length)return;
   const {P,sel,req,close}=fCur,A=P.filter(p=>!p.vac),one=sel.length===1,sum=k=>A.reduce((t,p)=>t+p[k],0);
   $('fTitle').textContent=one?wl(sel[0].label):'Toute la saison';
-  $('fNote').textContent='Objectif : '+req+' forts par semaine · « Proche » à partir de '+close+' forts';
+  $('fNote').textContent='Objectif : '+req+' forts par semaine · « Proche » à partir de '+close+' forts'+(P.some(p=>p.fill)?' · Fillers : '+FS.fReq+' forts':'');
   const okN=A.filter(p=>p.ok).length;
   const K=[['Forts lancés',fmt(sum('launched')),1],['Participations',fmt(sum('total'))],[one?'Objectif atteint':'Toutes les semaines réussies',okN+' / '+A.length]];
   if(one)K.push(['Proches',fmt(A.filter(p=>p.s==='C').length)],['Pas fait',fmt(A.filter(p=>p.s==='N').length)]);else K.push(['Forts lancés par semaine',fmt(sum('launched')/sel.length)],['Moyenne par joueur et par semaine',fmt(A.length?sum('total')/A.length/sel.length:0)]);
@@ -1122,7 +1126,7 @@ function fRender(){
 function fRows(){
   if(!fCur)return[];let R=fCur.P;const q=FS.q.trim().toLowerCase();
   if(q)R=R.filter(p=>(p.name+' '+p.id).toLowerCase().includes(q));
-  if(FS.f==='ok')R=R.filter(p=>p.ok);else if(FS.f)R=R.filter(p=>!p.ok&&p.s===FS.f);
+  if(FS.f==='ok')R=R.filter(p=>p.ok);else if(FS.f==='fill')R=R.filter(p=>p.fill);else if(FS.f)R=R.filter(p=>!p.ok&&p.s===FS.f);
   const {k,d}=FS.sort;return [...R].sort((a,b)=>/^(name|id)$/.test(k)?d*String(a[k]).localeCompare(String(b[k]),'fr',{numeric:true}):d*((a[k]??0)-(b[k]??0)));
 }
 function fTable(){
@@ -1130,10 +1134,10 @@ function fTable(){
   const C=[['name','Gouverneur'],['id','ID'],['total','Total forts'],['launched','Lancés'],['joined','Rejoints'],...(one?[['s','Statut']]:[['met','Semaines réussies'],['dots','Par semaine']])];
   const mx={total:Math.max(1,...fCur.P.map(p=>p.total)),launched:Math.max(1,...fCur.P.map(p=>p.launched)),joined:Math.max(1,...fCur.P.map(p=>p.joined))},col={total:'#22d3ee',launched:'#a78bfa',joined:'#38bdf8'};
   const cell=(k,p)=>{
-    if(k==='name')return '<td class="nm">'+esc(p.name||'—')+'</td>';
+    if(k==='name')return '<td class="nm">'+esc(p.name||'—')+(p.fill?' <span class="ftag">Filler</span>':'')+'</td>';
     if(k==='id')return '<td class="al">'+esc(p.id)+'</td>';
     if(mx[k])return '<td class="gc"><span class="pv '+(p[k]?'pos':'zero')+'">'+esc(fmt(p[k]))+'</span><i class="mb"><b style="width:'+(p[k]/mx[k]*100).toFixed(1)+'%;background:'+col[k]+'"></b></i></td>';
-    if(k==='s')return '<td><span class="st st-'+p.s+'">'+esc(stLabel(p.s,req))+'</span></td>';
+    if(k==='s')return '<td><span class="st st-'+p.s+'">'+esc(stLabel(p.s,p.req))+'</span></td>';
     if(k==='met')return '<td class="'+(p.ok?'ok':p.met?'':'ko')+'">'+p.met+' / '+sel.length+'</td>';
     if(k==='dots')return '<td><span class="dots">'+sel.map(w=>{const x=p.wk[w.id];return '<i class="d-'+(x?x.s:'N')+'" title="'+esc(wl(w.label))+' : '+(x?fmt(x.t):0)+' forts"></i>'}).join('')+'</span></td>';
     return '<td></td>'};
@@ -1143,17 +1147,22 @@ function fTable(){
   $('fMore').hidden=R.length<=FS.shown;$('fMore').textContent='Afficher plus ('+(R.length-FS.shown)+' restants)';
 }
 function fOpen(key){
-  const p=fCur?.P.find(x=>x.key===key);if(!p)return;const {s,req}=fCur,W=s.weeks||[];
+  const p=fCur?.P.find(x=>x.key===key);if(!p)return;const {s}=fCur,req=p.req,W=s.weeks||[];
   const mx=Math.max(req*1.5,...W.map(w=>p.wk[w.id]?.t||0));
   $('sh').innerHTML='<div class="sh-top pat"><span class="rk">'+(p.rank??'—')+'</span><div><h3 id="shName">'+esc(p.name||p.id)+'</h3><small>'+esc(p.id||'')+' · '+esc(fmt(p.total))+' forts ('+esc(fmt(p.launched))+' lancés, '+esc(fmt(p.joined))+' rejoints)</small></div><button id="shX" aria-label="Fermer">✕</button></div>'
    +'<div class="shtabs"><button class="on" aria-pressed="true">Cette saison</button><button id="shH" aria-pressed="false">Historique</button></div>'
+   +(isAdmin||p.fill?'<div style="padding:14px 20px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+(isAdmin?'<button id="shFill" class="fbtn'+(p.fill?' on':'')+'" aria-pressed="'+p.fill+'">'+(p.fill?'✓ ':'')+'Filler</button>':p.fill?'<span class="ftag">Filler</span>':'')+(p.fill?'<small class="muted">Objectif filler : '+FS.fReq+' forts par semaine</small>':'')+'</div>':'')
    +'<div style="padding:18px 20px 22px"><b>Semaine par semaine</b> <small class="muted">· trait doré = objectif de '+req+'</small>'
    +W.map(w=>{const x=p.wk[w.id],t=x?.t||0,st=x?x.s:'N',c={L:'#22c55e',D:'#86efac',C:'#facc15',N:'#ef4444'}[st];return '<div class="wk"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(w.label)+'">'+esc(wl(w.label))+'</span><span class="t"><i style="width:'+Math.min(100,t/mx*100).toFixed(1)+'%;background:'+c+'"></i><s style="left:'+(req/mx*100).toFixed(1)+'%"></s></span><span class="st st-'+st+'">'+esc(fmt(t))+(x?' · '+esc(fmt(x.l))+' L':'')+'</span></div>'}).join('')
    +'</div>';
   if($('sheet').hidden){lastFocus=document.activeElement;$('sheet').hidden=false;document.body.style.overflow='hidden'}
   $('shX').focus();$('shX').onclick=closeSheet;
+  if($('shFill'))$('shFill').onclick=()=>toggleFiller(p.key);
   $('shH').onclick=()=>openHist(p.key,{name:p.name,id:p.id,rank:p.rank,tab:'Cette saison',back:()=>fOpen(key)});
 }
+async function saveFSettings(){const d={fillers:[...FS.fillers],fillerReq:FS.fReq};if(db)await db.doc('forts/settings').set(d)}
+async function toggleFiller(key){const k=String(key),had=FS.fillers.has(k);had?FS.fillers.delete(k):FS.fillers.add(k);
+  try{await saveFSettings()}catch(e){had?FS.fillers.add(k):FS.fillers.delete(k);$('fMsg').textContent=tl('Modification refusée.')}fRender();fOpen(key)}
 function fCsv(){const q=v=>/[",;\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);const {sel,req}=fCur;
   return [TRH(['Rang','ID','Nom','Total forts','Lancés','Rejoints',...(sel.length===1?['Statut']:['Semaines réussies',...sel.map(w=>wl(w.label))])]),...fRows().map(p=>[p.rank??'',p.id,p.name,p.total,p.launched,p.joined,...(sel.length===1?[stLabel(p.s,req)]:[p.met+'/'+sel.length,...sel.map(w=>p.wk[w.id]?.t||0)])])].map(l=>l.map(q).join(',')).join('\n')}
 $('fFile').addEventListener('change',()=>{const f=$('fFile').files[0];if(f)fLoadFile(f);$('fFile').value=''});
@@ -1164,8 +1173,9 @@ $('fTabs').addEventListener('change',e=>{const i=e.target.dataset.t;if(i==null)r
 $('fTgt').addEventListener('change',e=>{FS.target=e.target.value;fAdminUI()});
 $('fPub').addEventListener('click',fPublish);
 $('fReset').addEventListener('click',()=>{FS.wb=null;FS.tabs=[];FS.sel.clear();$('fMsg').textContent='';fAdminUI()});
-$('fSaveReq').addEventListener('click',async()=>{const T=fTarget();if(!T)return;const req=Math.max(0,+$('fReq').value||70),close=Math.max(0,+$('fClose').value||0);
-  try{if(db)await db.doc('forts/'+T.id).update({req,close});T.req=req;T.close=close;$('fMsg').textContent='Objectif enregistré : '+req+' forts par semaine.'}catch(e){$('fMsg').textContent='Modification refusée.'}fRender()});
+$('fSaveReq').addEventListener('click',async()=>{const T=fTarget();const req=Math.max(0,+$('fReq').value||70),close=Math.max(0,+$('fClose').value||0),fr=Math.max(0,+$('fFReq').value||50);
+  try{if(fr!==FS.fReq){const o=FS.fReq;FS.fReq=fr;try{await saveFSettings()}catch(e){FS.fReq=o;throw e}}
+    if(T){if(db)await db.doc('forts/'+T.id).update({req,close});T.req=req;T.close=close;$('fMsg').textContent='Objectif enregistré : '+req+' forts par semaine.'}else $('fMsg').textContent='Objectif des fillers enregistré : '+fr+' forts.'}catch(e){$('fMsg').textContent='Modification refusée.'}fRender()});
 $('fMine').addEventListener('click',async e=>{const b=e.target;
   if(b.dataset.fren||b.dataset.wren){try{
     if(b.dataset.fren){const S1=FS.seasons.find(s=>s.id===b.dataset.fren);if(!S1)return;const n=askName(tl('Nouveau nom de la saison'),S1.name);if(n){if(db)await db.doc('forts/'+S1.id).update({name:n});S1.name=n}}
