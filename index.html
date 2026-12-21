@@ -417,7 +417,7 @@ footer{border-top:1px solid var(--line2)}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // ===== FR / EN =====
-const D={'Premier lancement':'First launch','Le site est vide. Importe les données de l\'ancien site (KvK, sauvegardes, saisons de forts).':'The site is empty. Import the data from the old site (KvKs, saves, fort seasons).','Importer les anciennes données':'Import old data','Import des anciennes données…':'Importing old data…','Fichier migration.json introuvable sur le site.':'File migration.json not found on the site.','Import refusé. Vérifie que ton compte est bien dans la liste des admins (config.js et règles Firestore).':'Import refused. Check that your account is in the admin list (config.js and Firestore rules).','Connexion impossible. Réessaie.':'Login failed. Try again.','Connexion indisponible : la configuration Firebase est manquante.':'Login unavailable: Firebase configuration is missing.','Configuration Firebase manquante : remplis le fichier config.js.':'Firebase configuration missing: fill in config.js.',
+const D={'Renommer':'Rename','Nouveau nom du KvK':'New KvK name','Nouveau nom du scan':'New scan name','Nouveau nom de la saison':'New season name','Nouveau nom de la semaine':'New week name','Modification refusée.':'Change refused.','Premier lancement':'First launch','Le site est vide. Importe les données de l\'ancien site (KvK, sauvegardes, saisons de forts).':'The site is empty. Import the data from the old site (KvKs, saves, fort seasons).','Importer les anciennes données':'Import old data','Import des anciennes données…':'Importing old data…','Fichier migration.json introuvable sur le site.':'File migration.json not found on the site.','Import refusé. Vérifie que ton compte est bien dans la liste des admins (config.js et règles Firestore).':'Import refused. Check that your account is in the admin list (config.js and Firestore rules).','Connexion impossible. Réessaie.':'Login failed. Try again.','Connexion indisponible : la configuration Firebase est manquante.':'Login unavailable: Firebase configuration is missing.','Configuration Firebase manquante : remplis le fichier config.js.':'Firebase configuration missing: fill in config.js.',
 'Suivi KvK':'KvK Tracker','Off season · Forts':'Off season · Forts','Royaume K2730':'Kingdom K2730','KvK':'KvK','Pages du site':'Site pages',
 'Chargement…':'Loading…','Aucun KvK publié':'No KvK published','Aucun KvK publié pour l\'instant':'No KvK published yet','Les résultats apparaîtront ici dès que l\'admin aura publié un KvK.':'Results will appear here as soon as the admin publishes a KvK.',
 'Tout le KvK':'Whole KvK','Seulement les combats':'Fights only','Dernier scan':'Last scan','De':'From','à':'to',
@@ -715,7 +715,9 @@ function picker(){
   $('kvkSel').innerHTML=o.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===V.view?' selected':'')+'>'+esc(l)+'</option>').join('');
   const p=pubs.find(p=>p.id===V.view);$('kvkInfo').textContent=p?'Mis à jour le '+new Date(p.updated||p.created).toLocaleDateString(LOC(),{day:'numeric',month:'long',year:'numeric'})+' · '+(p.updates||1)+' sauvegarde'+((p.updates||1)>1?'s':''):'';
 }
-function mine(){$('mineBox').hidden=local;$('mine').innerHTML=pubs.length?pubs.map(p=>'<div><span><b>'+esc(p.name)+'</b><br><small class="muted">'+esc(new Date(p.created).toLocaleString(LOC()))+' · '+fmt((p.cur||p.rows||[]).length)+' gouverneurs · '+(p.updates||1)+' import'+((p.updates||1)>1?'s':'')+'</small></span><button data-del="'+esc(p.id)+'">Supprimer</button></div>').join(''):'<p class="muted" style="margin:0">Aucun KvK pour l\'instant.</p>'}
+const tl=x=>LANG==='en'?tr(x):x;
+function askName(q,v){const r=prompt(q,v||'');if(r==null)return null;const n=r.trim().slice(0,80);return n&&n!==v?n:null}
+function mine(){$('mineBox').hidden=local;$('mine').innerHTML=pubs.length?pubs.map(p=>'<div><span><b>'+esc(p.name)+'</b><br><small class="muted">'+esc(new Date(p.created).toLocaleString(LOC()))+' · '+fmt((p.cur||p.rows||[]).length)+' gouverneurs · '+(p.updates||1)+' import'+((p.updates||1)>1?'s':'')+'</small></span><button data-ren="'+esc(p.id)+'">Renommer</button><button data-del="'+esc(p.id)+'">Supprimer</button></div>'+(p.snaps||[]).map(x=>'<div style="margin-left:18px"><span>'+esc(x.label||'')+'</span><button data-sren="'+esc(p.id)+'|'+esc(x.id)+'">Renommer</button></div>').join('')).join(''):'<p class="muted" style="margin:0">Aucun KvK pour l\'instant.</p>'}
 
 function render(){
   picker();stat();mapUI();if(isAdmin)mine();
@@ -956,7 +958,13 @@ $('kName').addEventListener('input',e=>{S.name=e.target.value});
 
 $('reset').addEventListener('click',()=>{WB=null;$('sheetL').hidden=true;S.file=null;S.demo=null;S.map={};S.sample=false;msg('');render()});
 $('pub').addEventListener('click',publish);
-$('mine').addEventListener('click',async e=>{const id=e.target.dataset.del;if(!id)return;const b=e.target;
+$('mine').addEventListener('click',async e=>{const b0=e.target;
+  if(b0.dataset.ren||b0.dataset.sren){if(!db)return;try{
+    if(b0.dataset.ren){const P=pubs.find(p=>p.id===b0.dataset.ren);if(!P)return;const n=askName(tl('Nouveau nom du KvK'),P.name);if(n)await db.doc('kvk/'+P.id).update({name:n})}
+    else{const [kid,sid]=b0.dataset.sren.split('|'),P=pubs.find(p=>p.id===kid),X=(P?.snaps||[]).find(x=>x.id===sid);if(!X)return;const n=askName(tl('Nouveau nom du scan'),X.label);
+      if(n){const snaps=P.snaps.map(x=>x.id===sid?{...x,label:n}:x);await db.doc('kvk/'+kid).update({snaps});try{await db.doc('kvk/'+kid+'/snaps/'+sid).update({label:n})}catch(e){}}}
+  }catch(err){msg(tl('Modification refusée.'),1)}return}
+  const id=e.target.dataset.del;if(!id)return;const b=e.target;
   if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Confirmer la suppression';setTimeout(()=>{b.dataset.c='';b.textContent='Supprimer'},4000);return}
   try{await db.doc('kvk/'+id).delete();try{const q=await db.collection('kvk/'+id+'/snaps').get();for(const x of q.docs)await db.doc('kvk/'+id+'/snaps/'+x.id).delete()}catch(e){}}catch(err){msg('Suppression refusée.',1)}});
 $('kvkSel').addEventListener('change',e=>{selMode=false;sel.clear();V.view=e.target.value;shown=60;render()});
@@ -1054,7 +1062,7 @@ function fAdminUI(){
   $('fTabs').innerHTML=FS.wb?FS.tabs.map((n,i)=>'<label><input type="checkbox" data-t="'+i+'"'+(FS.sel.has(n)?' checked':'')+'><span>'+esc(n)+(have.has(n)?' <small class="muted">(remplace la semaine existante)</small>':'')+'</span></label>').join(''):'';
   $('fPub').disabled=!FS.wb||!FS.sel.size;$('fReset').hidden=!FS.wb;
   $('fPub').textContent=T?'Mettre à jour « '+T.name+' » ('+FS.sel.size+' semaine'+(FS.sel.size>1?'s':'')+')':'Créer la saison ('+FS.sel.size+' semaine'+(FS.sel.size>1?'s':'')+')';
-  $('fMine').innerHTML=FS.seasons.length?FS.seasons.map(s=>'<div><span><b>'+esc(s.name)+'</b><br><small class="muted">'+(s.weeks||[]).length+' semaine'+((s.weeks||[]).length>1?'s':'')+' · objectif '+esc(s.req??70)+' forts</small></span><button data-fdel="'+esc(s.id)+'">Supprimer la saison</button></div>'+(s.weeks||[]).map(w=>'<div style="margin-left:18px"><span>'+esc(wl(w.label))+'</span><button data-wdel="'+esc(s.id)+'|'+esc(w.id)+'">Retirer</button></div>').join('')).join(''):'<p class="muted" style="margin:0">Aucune saison pour l\'instant.</p>';
+  $('fMine').innerHTML=FS.seasons.length?FS.seasons.map(s=>'<div><span><b>'+esc(s.name)+'</b><br><small class="muted">'+(s.weeks||[]).length+' semaine'+((s.weeks||[]).length>1?'s':'')+' · objectif '+esc(s.req??70)+' forts</small></span><button data-fren="'+esc(s.id)+'">Renommer</button><button data-fdel="'+esc(s.id)+'">Supprimer la saison</button></div>'+(s.weeks||[]).map(w=>'<div style="margin-left:18px"><span>'+esc(wl(w.label))+'</span><button data-wren="'+esc(s.id)+'|'+esc(w.id)+'">Renommer</button><button data-wdel="'+esc(s.id)+'|'+esc(w.id)+'">Retirer</button></div>').join('')).join(''):'<p class="muted" style="margin:0">Aucune saison pour l\'instant.</p>';
 }
 async function fPublish(){
   const fm=$('fMsg'),T=fTarget(),now=Date.now(),b=$('fPub');if(!FS.wb||!FS.sel.size)return;
@@ -1158,7 +1166,13 @@ $('fPub').addEventListener('click',fPublish);
 $('fReset').addEventListener('click',()=>{FS.wb=null;FS.tabs=[];FS.sel.clear();$('fMsg').textContent='';fAdminUI()});
 $('fSaveReq').addEventListener('click',async()=>{const T=fTarget();if(!T)return;const req=Math.max(0,+$('fReq').value||70),close=Math.max(0,+$('fClose').value||0);
   try{if(db)await db.doc('forts/'+T.id).update({req,close});T.req=req;T.close=close;$('fMsg').textContent='Objectif enregistré : '+req+' forts par semaine.'}catch(e){$('fMsg').textContent='Modification refusée.'}fRender()});
-$('fMine').addEventListener('click',async e=>{const b=e.target,sd=b.dataset.fdel,wd=b.dataset.wdel;if(!sd&&!wd)return;
+$('fMine').addEventListener('click',async e=>{const b=e.target;
+  if(b.dataset.fren||b.dataset.wren){try{
+    if(b.dataset.fren){const S1=FS.seasons.find(s=>s.id===b.dataset.fren);if(!S1)return;const n=askName(tl('Nouveau nom de la saison'),S1.name);if(n){if(db)await db.doc('forts/'+S1.id).update({name:n});S1.name=n}}
+    else{const [s1,w1]=b.dataset.wren.split('|'),S1=FS.seasons.find(s=>s.id===s1),W=(S1?.weeks||[]).find(w=>w.id===w1);if(!W)return;const n=askName(tl('Nouveau nom de la semaine'),wl(W.label));
+      if(n){const weeks=S1.weeks.map(w=>w.id===w1?{...w,label:n}:w);if(db){await db.doc('forts/'+s1).update({weeks});try{await db.doc('forts/'+s1+'/weeks/'+w1).update({label:n})}catch(e){}}S1.weeks=weeks}}
+  }catch(err){$('fMsg').textContent=tl('Modification refusée.')}fRender();return}
+  const sd=b.dataset.fdel,wd=b.dataset.wdel;if(!sd&&!wd)return;
   if(b.dataset.c!=='1'){b.dataset.c='1';const t=b.textContent;b.textContent='Confirmer';setTimeout(()=>{b.dataset.c='';b.textContent=t},4000);return}
   try{if(sd){if(db){for(const w of (FS.seasons.find(s=>s.id===sd)?.weeks||[]))await db.doc('forts/'+sd+'/weeks/'+w.id).delete();await db.doc('forts/'+sd).delete()}else FS.seasons=FS.seasons.filter(s=>s.id!==sd)}
     else{const [s1,w1]=wd.split('|'),S1=FS.seasons.find(s=>s.id===s1);if(S1){const weeks=(S1.weeks||[]).filter(w=>w.id!==w1);if(db){await db.doc('forts/'+s1+'/weeks/'+w1).delete();await db.doc('forts/'+s1).update({weeks})}S1.weeks=weeks}}
