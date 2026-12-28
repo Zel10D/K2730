@@ -1036,8 +1036,13 @@ function stLabel(k,req){return k==='L'?req+'+ lancés':k==='D'?req+'+ faits':STL
 function fStatus(t,l,req,close){return l>=req?'L':t>=req?'D':t>=close?'C':'N'}
 function fHeaders(n){try{return (XLSX.utils.sheet_to_json(FS.wb.Sheets[n],{header:1,range:0})[0]||[]).map(String)}catch(e){return[]}}
 function fLooks(n){const h=fHeaders(n).map(norm);return h.some(x=>/governorid|^id$/.test(x))&&h.some(x=>/fort|launch|lanc|join|rejoint/.test(x))}
+function fSheetRows(ws){/* lit aussi un CSV collé dans une seule colonne d'Excel */
+  const A=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}).filter(r=>r.some(v=>v!==''));if(!A.length)return [];
+  const one=A.filter(r=>r.filter(v=>v!=='').length===1),sep=[',',';','\t'].find(d=>String(A[0][0]).split(d).length>2);
+  let G=A;if(sep&&one.length>=A.length*.8){const W=String(A[0][0]).split(sep).length;G=A.map(r=>{const p=String(r.find(v=>v!=='')??'').split(sep);return p.length>W?[...p.slice(0,W-1),p.slice(W-1).join(sep)]:p})}
+  const H=G[0].map(h=>String(h).trim());return G.slice(1).map(r=>Object.fromEntries(H.map((h,i)=>[h||('col'+i),r[i]??''])))}
 function fParse(n){
-  const rows=XLSX.utils.sheet_to_json(FS.wb.Sheets[n],{defval:''});if(!rows.length)return [];
+  const rows=fSheetRows(FS.wb.Sheets[n]);if(!rows.length)return [];
   const H=[...new Set(rows.slice(0,5).flatMap(r=>Object.keys(r)))],pick=res=>{for(const re of res){const h=H.find(h=>re.test(norm(h)));if(h)return h}return null};
   const m={id:pick([/^(governor|gov|gouverneur)?id$/,/id$/]),name:pick([/^(governor|gouverneur)?(name|nom)$/,/name|nom|pseudo/]),total:pick([/^totalforts?$/,/^completed\+?joined$/,/completedjoined/,/total/]),l:pick([/^completed$/,/^(forts)?launched$/,/launch|lanc/]),j:pick([/^joined$/,/^fortsjoined$/,/join|rejoint|particip/])};
   return rows.map(r=>{const l=num(m.l?r[m.l]:0),j=num(m.j?r[m.j]:0),t=m.total?num(r[m.total]):l+j;return [fKey(m.id?r[m.id]:''),String(m.name?r[m.name]:'').trim(),Math.round(t),Math.round(l),Math.round(j)]}).filter(c=>c[0]||c[1]);
@@ -1115,7 +1120,7 @@ function fRender(){
   $('fTitle').textContent=one?wl(sel[0].label):'Toute la saison';
   $('fNote').textContent='Objectif : '+req+' forts par semaine · « Proche » à partir de '+close+' forts'+(P.some(p=>p.fill)?' · Fillers : '+FS.fReq+' forts':'');
   const okN=A.filter(p=>p.ok).length;
-  const K=[['Forts lancés',fmt(sum('launched')),1],['Participations',fmt(sum('total'))],[one?'Objectif atteint':'Toutes les semaines réussies',okN+' / '+A.length]];
+  const K=[['Forts lancés',fmt(sum('launched')),1],[one?'Objectif atteint':'Toutes les semaines réussies',okN+' / '+A.length]];
   if(one)K.push(['Proches',fmt(A.filter(p=>p.s==='C').length)],['Pas fait',fmt(A.filter(p=>p.s==='N').length)]);else K.push(['Forts lancés par semaine',fmt(sum('launched')/sel.length)],['Moyenne par joueur et par semaine',fmt(A.length?sum('total')/A.length/sel.length:0)]);
   $('fKpis').innerHTML=K.map(([l,v,h])=>'<div class="kpi'+(h?' hi':'')+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>').join('');
   const top=[...A].sort((a,b)=>b.total-a.total);
